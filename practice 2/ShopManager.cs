@@ -1,4 +1,6 @@
 ﻿
+using Newtonsoft.Json;
+using practice_2.MagicShop;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -15,121 +17,130 @@ namespace practice_2
 {
     public class ShopManager
     {
-        public List<Artifact> Artifacts { get; } = new();
+        private List<Artifact> _artifacts = new List<Artifact>();
 
-        private readonly XmlProcessor _xmlProcessor = new();
-        private readonly JsonProcessor _jsonProcessor = new();
-        private readonly LegendaryProcessor _legendaryProcessor = new();
+        public IReadOnlyList<Artifact> Artifacts => _artifacts;
 
-        private static readonly JsonSerializerOptions JsonOptions = new()
+        // Загрузка из всех источников. Generics используются через IDataProcessor<T>
+        public void LoadAllData()
         {
-            WriteIndented = true,
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            PropertyNameCaseInsensitive = true,
-            Encoder = JavaScriptEncoder.Default
-        };
+            IDataProcessor<AntiqueArtifact> xmlProcessor = new XmlProcessor();
+            IDataProcessor<ModernArtifact> jsonProcessor = new JsonProcessor();
+            IDataProcessor<LegendaryArtifact> legendaryProcessor = new LegendaryProcessor();
 
-        public void LoadAllData(string xmlPath, string jsonPath, string txtPath)
-        {
-            Artifacts.Clear();
+            _artifacts.Clear();
+            _artifacts.AddRange(xmlProcessor.LoadData("antique.xml"));
+            _artifacts.AddRange(jsonProcessor.LoadData("modern.json"));
+            _artifacts.AddRange(legendaryProcessor.LoadData("legends.txt"));
 
-            LoadFromProcessor(_xmlProcessor, xmlPath);
-            LoadFromProcessor(_jsonProcessor, jsonPath);
-            LoadFromProcessor(_legendaryProcessor, txtPath);
+            Console.WriteLine($"Загружено артефактов: {_artifacts.Count}");
         }
 
-        private void LoadFromProcessor<T>(IDataProcessor<T> processor, string path)
-            where T : Artifact
+        // LINQ #1: все проклятые артефакты с силой > 50
+        public List<Artifact> FindCursedArtifacts()
         {
-            var loaded = processor.LoadData(path);
-            Artifacts.AddRange(loaded.Cast<Artifact>());
-        }
-
-        // LINQ: все проклятые артефакты с PowerLevel > 50
-        public List<LegendaryArtifact> FindCursedArtifacts()
-        {
-            return Artifacts
+            return _artifacts
                 .OfType<LegendaryArtifact>()
                 .Where(a => a.IsCursed && a.PowerLevel > 50)
+                .Cast<Artifact>()
                 .ToList();
         }
 
-        // LINQ: группировка по редкости с подсчетом количества
+        // LINQ #2: группировка по редкости с подсчётом
         public Dictionary<Rarity, int> GroupByRarity()
         {
-            return Artifacts
+            return _artifacts
                 .GroupBy(a => a.Rarity)
                 .ToDictionary(g => g.Key, g => g.Count());
         }
 
-        // LINQ: топ-N артефактов по силе
+        // LINQ #3: топ-N артефактов по силе
         public List<Artifact> TopByPower(int count)
         {
-            return Artifacts
+            return _artifacts
                 .OrderByDescending(a => a.PowerLevel)
                 .Take(count)
                 .ToList();
         }
 
-        public void GenerateReport(string filePath)
+        // Генерация текстового отчёта
+        public void GenerateReport(string filePath = "report.txt")
         {
             try
             {
-                var lines = new List<string>
-            {
-                "Отчет магического магазина артефактов",
-                $"Всего артефактов: {Artifacts.Count}",
-                ""
-            };
-
-                var groups = Artifacts
-                    .GroupBy(a => a.Rarity)
-                    .OrderBy(g => g.Key);
-
-                foreach (var group in groups)
+                using (var writer = new StreamWriter(filePath))
                 {
-                    var avgPower = group.Average(a => a.PowerLevel);
-                    lines.Add($"{group.Key}: количество={group.Count()}, " +
-                              $"средний PowerLevel={avgPower.ToString("F2", CultureInfo.InvariantCulture)}");
-                }
+                    writer.WriteLine("=========================================");
+                    writer.WriteLine("   ОТЧЁТ МАГИЧЕСКОГО МАГАЗИНА");
+                    writer.WriteLine("=========================================");
+                    writer.WriteLine($"Дата: {DateTime.Now}");
+                    writer.WriteLine($"Всего артефактов: {_artifacts.Count}");
+                    writer.WriteLine();
 
-                File.WriteAllLines(filePath, lines);
-                Console.WriteLine($"Отчет сохранен: {filePath}");
+                    writer.WriteLine("Средний уровень силы по редкости:");
+                    var avgByRarity = _artifacts
+                        .GroupBy(a => a.Rarity)
+                        .Select(g => new { Rarity = g.Key, AvgPower = g.Average(a => a.PowerLevel) });
+
+                    foreach (var item in avgByRarity)
+                    {
+                        writer.WriteLine($"  {item.Rarity,-10} : {item.AvgPower:F2}");
+                    }
+                    writer.WriteLine();
+
+                    writer.WriteLine("Количество по редкости:");
+                    foreach (var kv in GroupByRarity())
+                    {
+                        writer.WriteLine($"  {kv.Key,-10} : {kv.Value}");
+                    }
+                    writer.WriteLine();
+
+                    writer.WriteLine("Топ-5 артефактов по силе:");
+                    foreach (var a in TopByPower(5))
+                    {
+                        writer.WriteLine($"  {a.Name} (Power={a.PowerLevel}, {a.Rarity})");
+                    }
+                }
+                Console.WriteLine($"Отчёт сохранён: {filePath}");
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка формирования отчета: {ex.Message}");
+                Console.WriteLine($"Ошибка при создании отчёта: {ex.Message}");
             }
         }
 
-        public void ExportArtifacts(List<Artifact> artifacts, string jsonPath, string xmlPath)
+        // Экспорт произвольного списка артефактов в JSON и XML.
+        // Для JSON используем TypeNameHandling, чтобы потом можно было восстановить типы.
+        public void ExportArtifacts(List<Artifact> artifacts, string fileBaseName)
         {
-            // Сериализация JSON
             try
             {
-                string json = JsonSerializer.Serialize(artifacts, JsonOptions);
-                File.WriteAllText(jsonPath, json);
-                Console.WriteLine($"JSON экспортирован: {jsonPath}");
-            }
-            catch (Exception ex)
-            {
-                Console.Error.WriteLine($"Ошибка экспорта JSON: {ex.Message}");
-            }
+                // --- JSON ---
+                var jsonSettings = new JsonSerializerSettings
+                {
+                    Formatting = Newtonsoft.Json.Formatting.Indented,
+                    TypeNameHandling = TypeNameHandling.All
+                };
+                string json = JsonConvert.SerializeObject(artifacts, jsonSettings);
+                File.WriteAllText(fileBaseName + ".json", json);
+                Console.WriteLine($"Экспортировано в JSON: {fileBaseName}.json");
 
-            // Сериализация XML
-            try
-            {
+                // --- XML ---
+                // Передаём наследников явно, иначе XmlSerializer не сможет
+                // сериализовать List<Artifact> как полиморфную коллекцию
                 var serializer = new XmlSerializer(
                     typeof(List<Artifact>),
-                    new XmlRootAttribute("Artifacts"));
+                    new[] { typeof(AntiqueArtifact), typeof(ModernArtifact), typeof(LegendaryArtifact) });
 
-                using var writer = new StreamWriter(xmlPath);
-                serializer.Serialize(writer, artifacts);
-                Console.WriteLine($"XML экспортирован: {xmlPath}");
+                using (var writer = new StreamWriter(fileBaseName + ".xml"))
+                {
+                    serializer.Serialize(writer, artifacts);
+                }
+                Console.WriteLine($"Экспортировано в XML: {fileBaseName}.xml");
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка экспорта XML: {ex.Message}");
+                Console.WriteLine($"Ошибка экспорта: {ex.Message}");
             }
         }
     }

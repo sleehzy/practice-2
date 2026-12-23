@@ -1,4 +1,5 @@
 ﻿
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,31 +12,23 @@ namespace practice_2
 {
     public class JsonProcessor : IDataProcessor<ModernArtifact>
     {
-        private static readonly JsonSerializerOptions Options = new()
-        {
-            WriteIndented = true,
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-            PropertyNameCaseInsensitive = true,
-            Encoder = JavaScriptEncoder.Default
-        };
-
         public List<ModernArtifact> LoadData(string filePath)
         {
             try
             {
                 if (!File.Exists(filePath))
                 {
-                    Console.Error.WriteLine($"JSON-файл не найден: {filePath}");
+                    Console.WriteLine($"Файл не найден: {filePath}");
                     return new List<ModernArtifact>();
                 }
 
                 string json = File.ReadAllText(filePath);
-                var result = JsonSerializer.Deserialize<List<ModernArtifact>>(json, Options);
+                var result = JsonConvert.DeserializeObject<List<ModernArtifact>>(json);
                 return result ?? new List<ModernArtifact>();
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка загрузки JSON: {ex.Message}");
+                Console.WriteLine($"Ошибка загрузки JSON ({filePath}): {ex.Message}");
                 return new List<ModernArtifact>();
             }
         }
@@ -44,12 +37,13 @@ namespace practice_2
         {
             try
             {
-                string json = JsonSerializer.Serialize(data, Options);
+                string json = JsonConvert.SerializeObject(data, Formatting.Indented);
                 File.WriteAllText(filePath, json);
+                Console.WriteLine($"JSON сохранён: {filePath}");
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка сохранения JSON: {ex.Message}");
+                Console.WriteLine($"Ошибка сохранения JSON: {ex.Message}");
             }
         }
     }

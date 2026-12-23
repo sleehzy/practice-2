@@ -15,21 +15,21 @@ namespace practice_2
             {
                 if (!File.Exists(filePath))
                 {
-                    Console.Error.WriteLine($"XML-файл не найден: {filePath}");
+                    Console.WriteLine($"Файл не найден: {filePath}");
                     return new List<AntiqueArtifact>();
                 }
 
-                var serializer = new XmlSerializer(
-                    typeof(List<AntiqueArtifact>),
-                    new XmlRootAttribute("ArrayOfAntiqueArtifact"));
-
-                using var reader = new StreamReader(filePath);
-                var result = (List<AntiqueArtifact>?)serializer.Deserialize(reader);
-                return result ?? new List<AntiqueArtifact>();
+                var serializer = new XmlSerializer(typeof(List<AntiqueArtifact>));
+                using (var reader = new StreamReader(filePath))
+                {
+                    var result = serializer.Deserialize(reader) as List<AntiqueArtifact>;
+                    return result ?? new List<AntiqueArtifact>();
+                }
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка загрузки XML: {ex.Message}");
+                // Ловим всё: неверный формат XML, битые данные и т.д.
+                Console.WriteLine($"Ошибка загрузки XML ({filePath}): {ex.Message}");
                 return new List<AntiqueArtifact>();
             }
         }
@@ -38,16 +38,16 @@ namespace practice_2
         {
             try
             {
-                var serializer = new XmlSerializer(
-                    typeof(List<AntiqueArtifact>),
-                    new XmlRootAttribute("ArrayOfAntiqueArtifact"));
-
-                using var writer = new StreamWriter(filePath);
-                serializer.Serialize(writer, data);
+                var serializer = new XmlSerializer(typeof(List<AntiqueArtifact>));
+                using (var writer = new StreamWriter(filePath))
+                {
+                    serializer.Serialize(writer, data);
+                }
+                Console.WriteLine($"XML сохранён: {filePath}");
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка сохранения XML: {ex.Message}");
+                Console.WriteLine($"Ошибка сохранения XML: {ex.Message}");
             }
         }
     }

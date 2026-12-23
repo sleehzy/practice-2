@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 
 namespace practice_2
 {
-    public class LegendaryProcessor : IDataProcessor<LegendaryArtifact>
+     public class LegendaryProcessor : IDataProcessor<LegendaryArtifact>
     {
         public List<LegendaryArtifact> LoadData(string filePath)
         {
@@ -17,48 +17,46 @@ namespace practice_2
             {
                 if (!File.Exists(filePath))
                 {
-                    Console.Error.WriteLine($"Текстовый файл не найден: {filePath}");
+                    Console.WriteLine($"Файл не найден: {filePath}");
                     return result;
                 }
 
                 var lines = File.ReadAllLines(filePath);
-                int autoId = 1;
+                int nextId = 1000; // свой диапазон ID, чтобы не пересекаться с другими файлами
 
-                foreach (var rawLine in lines)
+                foreach (var line in lines)
                 {
-                    var line = rawLine.Trim();
-                    if (string.IsNullOrWhiteSpace(line))
-                        continue;
+                    if (string.IsNullOrWhiteSpace(line)) continue;
 
                     var parts = line.Split('|');
                     if (parts.Length != 5)
                     {
-                        Console.Error.WriteLine($"Пропущена строка с неверным форматом: {line}");
+                        Console.WriteLine($"Пропущена строка неверного формата: {line}");
                         continue;
                     }
 
-                    if (!int.TryParse(parts[1], out var power) ||
-                        !Enum.TryParse<Rarity>(parts[2], true, out var rarity) ||
-                        !bool.TryParse(parts[4], out var isCursed))
+                    try
                     {
-                        Console.Error.WriteLine($"Пропущена некорректная строка: {line}");
-                        continue;
+                        var artifact = new LegendaryArtifact
+                        {
+                            Id = nextId++,
+                            Name = parts[0].Trim(),
+                            PowerLevel = int.Parse(parts[1].Trim()),
+                            Rarity = (Rarity)Enum.Parse(typeof(Rarity), parts[2].Trim(), true),
+                            CurseDescription = parts[3].Trim(),
+                            IsCursed = bool.Parse(parts[4].Trim())
+                        };
+                        result.Add(artifact);
                     }
-
-                    result.Add(new LegendaryArtifact
+                    catch (Exception ex)
                     {
-                        Id = autoId++,
-                        Name = parts[0].Trim(),
-                        PowerLevel = power,
-                        Rarity = rarity,
-                        CurseDescription = parts[3].Trim(),
-                        IsCursed = isCursed
-                    });
+                        Console.WriteLine($"Ошибка разбора строки '{line}': {ex.Message}");
+                    }
                 }
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка загрузки текстового файла: {ex.Message}");
+                Console.WriteLine($"Ошибка чтения файла ({filePath}): {ex.Message}");
             }
 
             return result;
@@ -68,18 +66,14 @@ namespace practice_2
         {
             try
             {
-                var lines = data.Select(a => string.Join("|",
-                    a.Name,
-                    a.PowerLevel.ToString(CultureInfo.InvariantCulture),
-                    a.Rarity.ToString(),
-                    a.CurseDescription,
-                    a.IsCursed.ToString()));
-
+                var lines = data.Select(a =>
+                    $"{a.Name}|{a.PowerLevel}|{a.Rarity}|{a.CurseDescription}|{a.IsCursed}");
                 File.WriteAllLines(filePath, lines);
+                Console.WriteLine($"Текстовый файл сохранён: {filePath}");
             }
             catch (Exception ex)
             {
-                Console.Error.WriteLine($"Ошибка сохранения текстового файла: {ex.Message}");
+                Console.WriteLine($"Ошибка сохранения: {ex.Message}");
             }
         }
     }

@@ -1,4 +1,5 @@
 ﻿
+using Newtonsoft.Json;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -11,44 +12,49 @@ using System.Xml.Serialization;
 
 namespace practice_2
 {
-    [XmlInclude(typeof(AntiqueArtifact))]
-    [XmlInclude(typeof(ModernArtifact))]
-    [XmlInclude(typeof(LegendaryArtifact))]
-    [JsonPolymorphic(TypeDiscriminatorPropertyName = "Type")]
-    [JsonDerivedType(typeof(AntiqueArtifact), "AntiqueArtifact")]
-    [JsonDerivedType(typeof(ModernArtifact), "ModernArtifact")]
-    [JsonDerivedType(typeof(LegendaryArtifact), "LegendaryArtifact")]
-    public abstract class Artifact : IExportable
+    public enum Rarity
     {
-        public int Id { get; set; }
-        public string Name { get; set; } = string.Empty;
-        public int PowerLevel { get; set; }
-        public Rarity Rarity { get; set; }
+        Common,
+        Rare,
+        Epic,
+        Legendary
+    }
+    namespace MagicShop
+    {
+        
+        
 
-        protected static readonly JsonSerializerOptions JsonOptions = new()
+        // XmlInclude нужен, чтобы XmlSerializer умел сериализовать наследников
+        // как список базового класса (полиморфная коллекция)
+        [XmlInclude(typeof(AntiqueArtifact))]
+        [XmlInclude(typeof(ModernArtifact))]
+        [XmlInclude(typeof(LegendaryArtifact))]
+        public abstract class Artifact : IExportable
         {
-            WriteIndented = true,                        // перенос строк для красоты
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase, // Name -> name
-            PropertyNameCaseInsensitive = true,          // Name = name = NAME
-            Encoder = JavaScriptEncoder.Default          // выбор декодера
-        };
+            public int Id { get; set; }
+            public string Name { get; set; }
+            public int PowerLevel { get; set; }
+            public Rarity Rarity { get; set; }
 
-        public abstract string Serialize();
+            // Абстрактный метод — каждый наследник печатает своё описание
+            public abstract string Serialize();
 
-        public virtual string ExportToJson()
-        {
-            return JsonSerializer.Serialize(this, GetType(), JsonOptions);
-        }
+            // Экспорт одного артефакта в JSON (Newtonsoft)
+            public string ExportToJson()
+            {
+                return JsonConvert.SerializeObject(this, Newtonsoft.Json.Formatting.Indented);
+            }
 
-        public virtual string ExportToXml()
-        {
-            var serializer = new XmlSerializer(
-                GetType(),
-                new XmlRootAttribute(GetType().Name));
-
-            using var writer = new StringWriter();
-            serializer.Serialize(writer, this);
-            return writer.ToString();
+            // Экспорт одного артефакта в XML
+            public string ExportToXml()
+            {
+                var serializer = new XmlSerializer(this.GetType());
+                using (var sw = new StringWriter())
+                {
+                    serializer.Serialize(sw, this);
+                    return sw.ToString();
+                }
+            }
         }
     }
 }

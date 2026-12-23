@@ -6,6 +6,13 @@ using System.Threading.Tasks;
 
 namespace practice_2
 {
+    public interface IExportable
+    {
+        string ExportToJson();
+        string ExportToXml();
+    }
+
+   
     public interface IDataProcessor<T>
     {
         List<T> LoadData(string filePath);
